@@ -1,14 +1,21 @@
 import os
 import shlex
 import re
+import posixpath
+from itertools import groupby
+
+from vfs import FileSystem
 
 
 class Shell:
     def __init__(self, fs=None):
-        self.fs = fs
+        self.fs = fs or FileSystem()
         self.cwd = "/"
         self.closed = False
-        self.commands = {"ls": self.stub, "cd": self.stub, "exit": self.exit}
+        self.commands = {
+            "ls": self.ls, "cd": self.cd, "cat": self.cat,
+            "uniq": self.uniq, "exit": self.exit,
+        }
 
     def execute(self, line):
         words = shlex.split(line)
@@ -24,11 +31,52 @@ class Shell:
     def expand(match):
         return os.environ.get(match[1] or match[2], "")
 
-    @staticmethod
-    def stub(name, args):
+    def target(self, name, args, default):
         if len(args) > 1:
             raise ValueError(f"Использование: {name} [путь]")
-        return " ".join([name, *args])
+        return self.fs.resolve(self.cwd, args[0] if args else default)
+
+    def ls(self, name, args):
+        path = self.target(name, args, self.cwd)
+        if self.fs.nodes[path] is not None:
+            return posixpath.basename(path)
+        children = [posixpath.basename(p) for p in self.fs.nodes
+                    if p != path and posixpath.dirname(p) == path]
+        return "\n".join(sorted(children))
+
+    def cd(self, name, args):
+        path = self.target(name, args, "/")
+        if self.fs.nodes[path] is not None:
+            raise ValueError(f"Не каталог: {path}")
+        self.cwd = path
+        return ""
+
+    def read(self, name):
+        path = self.fs.resolve(self.cwd, name)
+        data = self.fs.nodes[path]
+        if data is None:
+            raise ValueError(f"Это каталог: {path}")
+        try:
+            return data.decode("utf-8")
+        except UnicodeDecodeError as error:
+            raise ValueError(f"Файл не в UTF-8: {path}") from error
+
+    def cat(self, name, args):
+        if not args:
+            raise ValueError("Использование: cat файл [файл ...]")
+        return "".join(self.read(arg) for arg in args)
+
+    def uniq(self, name, args):
+        count = args[:1] == ["-c"]
+        paths = args[1:] if count else args
+        if len(paths) != 1:
+            raise ValueError("Использование: uniq [-c] файл")
+        lines = self.read(paths[0]).splitlines()
+        result = []
+        for line, group in groupby(lines):
+            prefix = f"{sum(1 for _ in group)} " if count else ""
+            result.append(prefix + line + "\n")
+        return "".join(result)
 
     def exit(self, name, args):
         if args:

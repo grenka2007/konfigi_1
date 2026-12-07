@@ -1,5 +1,20 @@
 # Проверка диалога
 ls
-cd /
+ls /
+ls colors.txt
+cat colors.txt note.txt
+uniq colors.txt
+uniq -c colors.txt
+cd a/b/c
+ls .
+cat book.txt
+cd ..
+cd
+ls missing
+cd colors.txt
+cat /
+cat icon.bin
+uniq
+ls a b
 unknown
 exit extra
