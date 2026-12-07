@@ -1,0 +1,5 @@
+# Проверка диалога
+ls
+cd /
+unknown
+exit extra

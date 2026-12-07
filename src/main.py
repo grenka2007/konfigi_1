@@ -3,11 +3,13 @@ import socket
 import tkinter as tk
 from tkinter.scrolledtext import ScrolledText
 
+from configuration import Journal, parameters
 from shell import Shell
 
 
 class Terminal:
-    def __init__(self, root, shell):
+    def __init__(self, root, shell, journal):
+        self.journal = journal
         self.root = root
         self.shell = shell
         self.user = f"{getpass.getuser()}@{socket.gethostname()}"
@@ -32,17 +34,45 @@ class Terminal:
 
     def run(self, line):
         self.write(f"{self.user}:{self.shell.cwd}$ {line}")
+        problem = ""
         try:
             output = self.shell.execute(line)
             if output:
                 self.write(output.rstrip("\n"))
         except ValueError as error:
-            self.write(f"Ошибка: {error}")
+            problem = str(error)
+            self.write(f"Ошибка: {problem}")
+        try:
+            self.journal.record(line, problem)
+        except OSError as error:
+            self.write(f"Ошибка записи журнала: {error}")
         if self.shell.closed:
             self.root.destroy()
 
 
-if __name__ == "__main__":
+def startup(app, path):
+    try:
+        lines = path.read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, UnicodeError) as error:
+        app.write(f"Ошибка чтения скрипта: {error}")
+        return
+    for line in lines:
+        if line.strip() and not line.lstrip().startswith("#"):
+            app.run(line)
+            if app.shell.closed:
+                break
+
+
+def main():
+    options = parameters()
     window = tk.Tk()
-    Terminal(window, Shell())
+    app = Terminal(window, Shell(), Journal(options.log))
+    for name, value in vars(options).items():
+        app.write(f"{name} = {value}")
+    if options.script:
+        window.after_idle(startup, app, options.script)
     window.mainloop()
+
+
+if __name__ == "__main__":
+    main()
