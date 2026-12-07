@@ -1,0 +1,7 @@
+# Ошибки оставляют оболочку доступной
+cd missing
+cat /
+uniq -c
+rm -r /
+ls
+exit

@@ -2,5 +2,5 @@
 cd /d "%~dp0.."
 python examples\images.py || exit /b 1
 for %%i in (minimal files deep) do (
-  call run.bat --vfs .demo\%%i.zip --log .demo\errors-%%i.xml --script examples\session.txt
+  call run.bat --vfs .demo\%%i.zip --log .demo\errors-%%i.xml --script examples\errors.txt
 )

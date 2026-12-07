@@ -1,6 +1,7 @@
 # Проверка диалога
 ls
 ls /
+ls "$DEMO_ROOT"
 ls colors.txt
 cat colors.txt note.txt
 uniq colors.txt
@@ -18,3 +19,12 @@ uniq
 ls a b
 unknown
 exit extra
+rm
+rm /
+rm a
+rm missing
+rm colors.txt note.txt
+ls
+rm -r a
+ls
+exit

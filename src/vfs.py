@@ -1,9 +1,10 @@
+import base64
 import posixpath
 from zipfile import BadZipFile, ZipFile
 
 
 class FileSystem:
-    """Абсолютный POSIX-путь указывает на каталог (None) или байты файла."""
+    """Путь указывает на каталог (None) или содержимое в base64."""
 
     def __init__(self, path=None):
         self.nodes = {"/": None}
@@ -29,7 +30,7 @@ class FileSystem:
         elif path in self.nodes:
             raise ValueError(f"Конфликт имён в ZIP: {path}")
         else:
-            self.nodes[path] = archive.read(member)
+            self.nodes[path] = base64.b64encode(archive.read(member))
 
     def directory(self, path):
         if self.nodes.setdefault(path, None) is not None:

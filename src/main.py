@@ -64,10 +64,23 @@ def startup(app, path):
                 break
 
 
+def validate_journal(options):
+    if options.log:
+        for path in (options.vfs, options.script):
+            if path and same_path(options.log, path):
+                raise ValueError("Для журнала нужен отдельный файл")
+
+
+def same_path(left, right):
+    return (left.resolve() == right.resolve()
+            or (left.exists() and right.exists() and left.samefile(right)))
+
+
 def main():
     options = parameters()
     window = tk.Tk()
     try:
+        validate_journal(options)
         shell = Shell(FileSystem(options.vfs))
         journal = Journal(options.log)
     except (OSError, ValueError) as error:

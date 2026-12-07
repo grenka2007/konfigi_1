@@ -1,6 +1,5 @@
-import os
-import shlex
-import re
+import base64
+from parser import arguments
 import posixpath
 from itertools import groupby
 
@@ -14,25 +13,20 @@ class Shell:
         self.closed = False
         self.commands = {
             "ls": self.ls, "cd": self.cd, "cat": self.cat,
-            "uniq": self.uniq, "exit": self.exit,
+            "uniq": self.uniq, "rm": self.rm, "exit": self.exit,
         }
 
     def execute(self, line):
-        words = shlex.split(line)
+        words = arguments(line)
         if not words:
             return ""
         name, *args = words
         if name not in self.commands:
             raise ValueError(f"Неизвестная команда: {name}")
-        args = [re.sub(r"\$(\w+)|\$\{(\w+)\}", self.expand, a) for a in args]
         return self.commands[name](name, args)
 
-    @staticmethod
-    def expand(match):
-        return os.environ.get(match[1] or match[2], "")
-
     def target(self, name, args, default):
-        if len(args) > 1:
+        if args[1:]:
             raise ValueError(f"Использование: {name} [путь]")
         return self.fs.resolve(self.cwd, args[0] if args else default)
 
@@ -57,7 +51,7 @@ class Shell:
         if data is None:
             raise ValueError(f"Это каталог: {path}")
         try:
-            return data.decode("utf-8")
+            return base64.b64decode(data).decode("utf-8")
         except UnicodeDecodeError as error:
             raise ValueError(f"Файл не в UTF-8: {path}") from error
 
@@ -69,7 +63,7 @@ class Shell:
     def uniq(self, name, args):
         count = args[:1] == ["-c"]
         paths = args[1:] if count else args
-        if len(paths) != 1:
+        if not paths or paths[1:]:
             raise ValueError("Использование: uniq [-c] файл")
         lines = self.read(paths[0]).splitlines()
         result = []
@@ -77,6 +71,25 @@ class Shell:
             prefix = f"{sum(1 for _ in group)} " if count else ""
             result.append(prefix + line + "\n")
         return "".join(result)
+
+    def rm(self, name, args):
+        recursive = args[:1] == ["-r"]
+        names = args[1:] if recursive else args
+        if not names:
+            raise ValueError("Использование: rm [-r] путь [путь ...]")
+        targets = {self.removable(arg, recursive) for arg in names}
+        for path in list(self.fs.nodes):
+            if any(path == t or path.startswith(t + "/") for t in targets):
+                del self.fs.nodes[path]
+        return ""
+
+    def removable(self, arg, recursive):
+        path = self.fs.resolve(self.cwd, arg)
+        if path == self.cwd or self.cwd.startswith(path.rstrip("/") + "/"):
+            raise ValueError(f"Защищённый каталог: {path}")
+        if self.fs.nodes[path] is None and not recursive:
+            raise ValueError(f"Для удаления каталога нужен -r: {path}")
+        return path
 
     def exit(self, name, args):
         if args:
