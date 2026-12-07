@@ -5,6 +5,7 @@ from tkinter.scrolledtext import ScrolledText
 
 from configuration import Journal, parameters
 from shell import Shell
+from vfs import FileSystem
 
 
 class Terminal:
@@ -66,7 +67,16 @@ def startup(app, path):
 def main():
     options = parameters()
     window = tk.Tk()
-    app = Terminal(window, Shell(), Journal(options.log))
+    try:
+        shell = Shell(FileSystem(options.vfs))
+        journal = Journal(options.log)
+    except (OSError, ValueError) as error:
+        from tkinter import messagebox
+        window.withdraw()
+        messagebox.showerror("Ошибка запуска", str(error), parent=window)
+        window.destroy()
+        return
+    app = Terminal(window, shell, journal)
     for name, value in vars(options).items():
         app.write(f"{name} = {value}")
     if options.script:

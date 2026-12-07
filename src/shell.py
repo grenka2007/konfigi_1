@@ -4,7 +4,8 @@ import re
 
 
 class Shell:
-    def __init__(self):
+    def __init__(self, fs=None):
+        self.fs = fs
         self.cwd = "/"
         self.closed = False
         self.commands = {"ls": self.stub, "cd": self.stub, "exit": self.exit}

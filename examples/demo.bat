@@ -1,4 +1,6 @@
 @echo off
 cd /d "%~dp0.."
-if not exist .demo mkdir .demo
-call run.bat --vfs .demo\deep.zip --log .demo\session.xml --script examples\session.txt
+python examples\images.py || exit /b 1
+for %%i in (minimal files deep) do (
+  call run.bat --vfs .demo\%%i.zip --log .demo\session-%%i.xml --script examples\session.txt
+)
